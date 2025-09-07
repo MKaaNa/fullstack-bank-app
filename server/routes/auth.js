@@ -35,8 +35,7 @@ router.post('/signin', async (req, res) => {
       });
     }
     
-    user.token = result.rows[0].access_token;
-    res.send(user);
+    res.send({ ...user, token: result.rows[0].access_token });
   } catch (error) {
     
     res.status(400).send({
@@ -48,10 +47,9 @@ router.post('/signin', async (req, res) => {
 // Logout endpoint
 router.post('/logout', authMiddleware, async (req, res) => {
   try {
-    const { userid, access_token } = req.user;
     await pool.query('DELETE FROM tokens WHERE userid=$1 AND access_token=$2', [
-      userid,
-      access_token
+      req.user.userid,
+      req.token
     ]);
     res.send();
   } catch (error) {

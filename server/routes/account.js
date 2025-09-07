@@ -1,5 +1,4 @@
 const express = require('express');
-const authMiddleware = require('../middleware/auth');
 const { pool } = require('../db/connect');
 const router = express.Router(); // 'Router' yerine 'router' kullanımı
 
@@ -21,14 +20,14 @@ async function getAccountByPersonelId(personel_id) {
       'SELECT * FROM account a INNER JOIN bank_user b ON a.userid = b.userid WHERE b.personel_id=$1',
       [personel_id]
     );
-    delete result.rows[0].password;
+    if (result.rows[0]) delete result.rows[0].password;
     return result.rows[0];
   } catch (error) {
     return null;
   }
 }
 
-router.get('/account', authMiddleware, async (req, res) => {
+router.get('/account', async (req, res) => {
   try {
     const account = await getAccountByPersonelId(req.user.personel_id);
     if (account) {
@@ -37,11 +36,11 @@ router.get('/account', authMiddleware, async (req, res) => {
       res.status(404).send({ get_error: 'Account details do not exist.' });
     }
   } catch (error) {
-    res.status(500).send({ get_error: `Error while getting account details: ${error.message}` });
+    res.status(500).send({ get_error: 'Error while getting account details.' });
   }
 });
 
-router.post('/account', authMiddleware, async (req, res) => {
+router.post('/account', async (req, res) => {
   const { account_no, bank_name, ifsc } = req.body;
   try {
     await pool.query(
@@ -56,7 +55,7 @@ router.post('/account', authMiddleware, async (req, res) => {
   }
 });
 
-router.patch('/account', authMiddleware, async (req, res) => {
+router.patch('/account', async (req, res) => {
   const { ifsc } = req.body;
   try {
     const result = await pool.query(

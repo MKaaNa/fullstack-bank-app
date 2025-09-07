@@ -2,38 +2,30 @@ const jwt = require('jsonwebtoken');
 const { pool } = require('../db/connect');
 
 const authMiddleware = async function (req, res, next) {
+  const header = req.header('Authorization') || '';
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).send({ auth_error: 'No token provided or invalid format.' });
+  }
+  const token = header.slice('Bearer '.length);
+
   try {
-    // Authorization başlığını alın
-    const authHeader = req.header('Authorization');
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).send({ auth_error: 'No token provided or invalid format.' });
-    }
-
-    // Token'ı ayırın
-    const token = authHeader.split(' ')[1];
-    
-    // Token'ı doğrulayın
-    const decoded = jwt.verify(token, process.env.SECRET);
-
-    // Kullanıcıyı veritabanından alın
+    const { userid } = jwt.verify(token, process.env.SECRET);
+    // A token that was removed by logout is no longer accepted.
     const result = await pool.query(
-      'SELECT userid, first_name, last_name, personnel_id FROM bank_user WHERE userid = $1',
-      [decoded.userid]
+      `SELECT u.userid, u.first_name, u.last_name, u.personel_id
+         FROM bank_user u JOIN tokens t ON t.userid = u.userid
+        WHERE u.userid = $1 AND t.access_token = $2`,
+      [userid, token]
     );
-
-    const user = result.rows[0];
-    if (user) {
-      req.user = user;
-      req.token = token;
-      next();
-    } else {
-      res.status(401).send({ auth_error: 'User not found or invalid token.' });
+    if (!result.rows[0]) {
+      return res.status(401).send({ auth_error: 'User not found or session ended.' });
     }
+    req.user = result.rows[0];
+    req.token = token;
+    next();
   } catch (error) {
-    console.error('Authentication Error:', error.message); // Hataları daha detaylı loglayın
-    res.status(400).send({
-      auth_error: 'Authentication failed.'
-    });
+    console.error('Authentication error:', error.message);
+    res.status(401).send({ auth_error: 'Authentication failed.' });
   }
 };
 

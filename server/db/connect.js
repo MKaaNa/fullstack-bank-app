@@ -1,13 +1,15 @@
 const { Pool } = require('pg');
 
+// Connection settings come from the environment (see .env.example).
 const pool = new Pool({
-  user: 'postgres',
-  password: '',
-  host: 'localhost',
-  port: 5432,
-  database: 'bank_account'
+  user: process.env.PGUSER || 'postgres',
+  password: process.env.PGPASSWORD || '',
+  host: process.env.PGHOST || 'localhost',
+  port: Number(process.env.PGPORT) || 5432,
+  database: process.env.PGDATABASE || 'bank_account'
 });
 
-module.exports = { pool };
+// A dedicated client is needed so that begin/commit run on the same connection.
+const getClient = () => pool.connect();
 
-
+module.exports = { pool, getClient };
